@@ -196,7 +196,7 @@ export class FileStorageService {
       
       // 测试目录访问
       try {
-        const baseDirExists = fs.accessSync(this.baseDir);
+        const baseDirExists: boolean = await fs.access(this.baseDir);
         console.log(`[FileStorageService] 基础目录访问结果: ${baseDirExists}`);
       } catch (error) {
         console.log(`[FileStorageService] 基础目录不存在，需要创建`);
@@ -213,28 +213,33 @@ export class FileStorageService {
       console.log(`[FileStorageService] 测试内容: ${testContent}`);
       console.log(`[FileStorageService] 编码后缓冲区大小: ${buffer.byteLength}`);
       
-      const file = fs.openSync(testFile, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE);
-      console.log(`[FileStorageService] 测试文件已打开，文件描述符: ${file.fd}`);
-      
-      fs.writeSync(file.fd, buffer);
-      console.log(`[FileStorageService] 测试数据已写入`);
-      
-      fs.closeSync(file);
+      const file: fs.File = await fs.open(testFile, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE);
+      try {
+        console.log(`[FileStorageService] 测试文件已打开，文件描述符: ${file.fd}`);
+        await fs.write(file.fd, buffer);
+        console.log(`[FileStorageService] 测试数据已写入`);
+      } finally {
+        await fs.close(file);
+      }
       console.log(`[FileStorageService] 测试文件已关闭`);
-      
+
       // 测试文件读取
-      const readFile = fs.openSync(testFile, fs.OpenMode.READ_ONLY);
-      const stat = fs.statSync(testFile);
-      const readBuffer = new ArrayBuffer(stat.size);
-      fs.readSync(readFile.fd, readBuffer);
-      fs.closeSync(readFile);
-      
+      const readFile: fs.File = await fs.open(testFile, fs.OpenMode.READ_ONLY);
+      let readBuffer: ArrayBuffer;
+      try {
+        const stat: fs.Stat = await fs.stat(testFile);
+        readBuffer = new ArrayBuffer(stat.size);
+        await fs.read(readFile.fd, readBuffer);
+      } finally {
+        await fs.close(readFile);
+      }
+
       const decoder = new util.TextDecoder();
       const readContent = decoder.decode(new Uint8Array(readBuffer));
       console.log(`[FileStorageService] 读取的测试内容: ${readContent}`);
       
       // 清理测试文件
-      fs.unlinkSync(testFile);
+      await fs.unlink(testFile);
       console.log(`[FileStorageService] 测试文件已删除`);
       
       console.log('[FileStorageService] 文件系统测试成功！');
